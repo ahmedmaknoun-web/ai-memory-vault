@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+vault.db
+vault.db-*
+*.pre-restore
+.env
+logs/
