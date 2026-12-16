@@ -1,3 +1,5 @@
+Honest status: fixed V3 is ai-memory-vault-v3.zip. MIT 2026.
+
 # AI Memory Vault
 
 **Full source code — published publicly by Ahmed Maknoun under the MIT License.**
