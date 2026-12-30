@@ -1,5 +1,7 @@
 # AI Memory Vault v3
 
+**Project:** https://github.com/ahmedmaknoun-web/ai-memory-vault
+
 A **company memory system for teams and AI agents**: save operations,
 projects and important information with timestamps, retrieve them by keyword,
 keep full version history, and let AI agents read and write through a REST
