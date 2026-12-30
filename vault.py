@@ -119,13 +119,14 @@ class Vault:
         self.path = str(path)
         self.password = password
         self.user = None
+        self._decrypt_cache = {}
         self._connect()
         self._migrate()
         if user and user.get("username"):
             self.user = self._user_dict(user["username"])
 
     def _connect(self):
-        self.db = sqlite3.connect(self.path); self.db.row_factory = sqlite3.Row
+        self.db = sqlite3.connect(self.path, timeout=10); self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
 
     def _migrate(self):
@@ -384,6 +385,8 @@ class Vault:
         Plaintext returned once; only its SHA-256 is stored."""
         if not self.user:
             raise PermissionDenied("login required to create an API token")
+        if expires_days is not None and int(expires_days) <= 0:
+            raise ValueError("expires_days must be positive")
         token = "mv_" + secrets.token_urlsafe(32)
         expires = None
         if expires_days:
@@ -449,9 +452,15 @@ class Vault:
         or None if locked. Handles v3 payloads and v2 legacy rows."""
         if not self.password:
             return None
-        try:
-            plain = decrypt(raw["content"], self.password)
-        except Exception:
+        cache_key = (hashlib.sha256(str(raw["content"]).encode()).hexdigest(),
+                     hashlib.sha256(self.password.encode()).hexdigest())
+        if cache_key not in self._decrypt_cache:
+            try:
+                self._decrypt_cache[cache_key] = decrypt(raw["content"], self.password)
+            except Exception:
+                self._decrypt_cache[cache_key] = None
+        plain = self._decrypt_cache[cache_key]
+        if plain is None:
             return None
         try:
             data = json.loads(plain)
@@ -492,9 +501,16 @@ class Vault:
 
     def add(self, title, content, category='general', tags='', encrypt_record=False):
         self._require("admin", "editor")
-        title = (title or "").strip()
-        if not title:
+        if not isinstance(title, str) or not title.strip():
             raise ValueError("title required")
+        if not isinstance(content, str):
+            raise ValueError("content must be text")
+        if (category is not None and not isinstance(category, str)) or \
+                (tags is not None and not isinstance(tags, str)):
+            raise ValueError("category and tags must be text")
+        title = title.strip()
+        category = category or 'general'
+        tags = tags or ''
         enc = 1 if encrypt_record else 0
         if enc and not self.password:
             raise ValueError('password required to encrypt')
@@ -548,7 +564,12 @@ class Vault:
         else:
             current = {"title": r["title"], "category": r["category"],
                        "tags": r["tags"], "content": r["content"]}
-        new_title = title if title is not None else current["title"]
+        for value in (title, content, category, tags):
+            if value is not None and not isinstance(value, str):
+                raise ValueError("record fields must be text")
+        new_title = title.strip() if title is not None else current["title"]
+        if not new_title:
+            raise ValueError("title required")
         new_category = category if category is not None else current["category"]
         new_tags = tags if tags is not None else current["tags"]
         new_content = content if content is not None else current["content"]
@@ -651,7 +672,7 @@ class Vault:
             d['score'] = score
             out.append(d)
         out = sorted(out, key=lambda x: -x['score'])  # stable: recency within score
-        return out[:int(limit)] if limit else out
+        return out[:max(0, int(limit))] if limit is not None else out
 
     def list(self, limit=None):
         return self.search('', limit=limit)
@@ -685,7 +706,12 @@ class Vault:
     def import_json(self, path):
         self._require("admin", "editor")
         data = json.loads(Path(path).read_text()); n = 0
+        if not isinstance(data, list):
+            raise ValueError("import file must contain a list of records")
         for d in data:
+            if not isinstance(d, dict) or not isinstance(d.get('title'), str) \
+                    or not isinstance(d.get('content'), str):
+                raise ValueError("each imported record needs text title and content")
             cur = self.db.execute(
                 'INSERT INTO records(title,category,tags,content,encrypted,created_at,'
                 'updated_at,hash,created_by,updated_by,org_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)',

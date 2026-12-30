@@ -452,3 +452,38 @@ def test_mcp_tools():
     reply2 = json.loads(proc2.stdout.strip())
     assert reply2['result']['isError'] is True
     assert 'Agent Note' not in proc2.stdout
+
+def test_input_validation_and_limits():
+    p, admin = make_team()
+    rid = admin.add('  Supplier Notes  ', 'delivery on Monday')
+    assert admin.get(rid)['title'] == 'Supplier Notes'  # title stored stripped
+    assert admin.search('supplier', limit=0) == []
+    assert admin.search('supplier', limit=-5) == []
+    assert len(admin.search('supplier', limit=1)) == 1
+    for bad in (lambda: admin.add('', 'x'),
+                lambda: admin.add(None, 'x'),
+                lambda: admin.add('T', None),
+                lambda: admin.add('T', 'x', category=3),
+                lambda: admin.update(rid, title='   '),
+                lambda: admin.update(rid, content=42),
+                lambda: admin.create_api_token('never', expires_days=0),
+                lambda: admin.create_api_token('past', expires_days=-1)):
+        with pytest.raises(ValueError):
+            bad()
+    bad_import = p + '-import.json'
+    with open(bad_import, 'w') as f:
+        json.dump([{'title': 'No content'}], f)
+    with pytest.raises(ValueError):
+        admin.import_json(bad_import)
+    # non-object JSON body is a clean 400, not a dropped connection
+    from web_ui import make_server
+    token = admin.create_api_token('agent')['token']
+    server = make_server(p, '127.0.0.1', 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        status, payload = _http(
+            'POST', f'http://127.0.0.1:{server.server_address[1]}/api/v1/records',
+            token=token, body=['not', 'an', 'object'])
+        assert status == 400 and 'object' in payload['error']
+    finally:
+        server.shutdown()

@@ -143,9 +143,9 @@ try:
     elif args.cmd == 'token-revoke':
         v.revoke_api_token(args.id); print('token revoked', args.id)
     elif args.cmd == 'demo':
-        v.add('Operation Desert Shield', 'Training exercise completed, all units reported ready.', 'operation', 'training,readiness')
-        v.add('Project Falcon', 'New communications system, phase 2 testing next week.', 'project', 'comms,falcon')
-        v.add('Supply Report', 'Fuel and food stocks sufficient for 30 days.', 'logistics', 'supply,fuel')
+        v.add('Supplier Notes', 'Delivery arrives Monday from our supplier; stock for 30 days.', 'logistics', 'supplier,delivery')
+        v.add('Project Falcon', 'New client portal, phase 2 testing next week.', 'project', 'portal,falcon')
+        v.add('Office Supply Report', 'Paper, toner and coffee stocks sufficient for 30 days.', 'operations', 'supply,office')
         print('demo data added')
         for r in v.search('falcon'):
             print(r['title'], r['created_at'], r['content'])

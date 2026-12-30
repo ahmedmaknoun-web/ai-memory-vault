@@ -155,7 +155,9 @@ class H(BaseHTTPRequestHandler):
                     body = json.loads(raw)
                 except Exception:
                     return self.send_json({"error": "invalid JSON body"}, 400)
-            if isinstance(body, dict) and body.get('password') and not v.password:
+            if not isinstance(body, dict):
+                return self.send_json({"error": "JSON body must be an object"}, 400)
+            if body.get('password') and not v.password:
                 v.password = body['password']
         m = re.fullmatch(r'/api/v1/records/(\d+)(?:/versions(?:/(\d+)/restore)?)?', path)
         try:

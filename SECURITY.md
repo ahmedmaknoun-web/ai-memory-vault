@@ -1,4 +1,4 @@
-# Security notes (v3, reviewed 2026-12-16)
+# Security notes (v3, reviewed 2026-12-30)
 
 ## Tenant isolation
 - Every user and record carries `org_id`. All record, version, user, audit,
@@ -49,6 +49,9 @@
   traversal), SHA-256 manifest verification, 500 MB cap, schema validation,
   upload size limit, binds 127.0.0.1 by default. REST API uses Bearer
   tokens (no cookies), so CSRF does not apply.
+- Record fields are type-validated (text title/content/category/tags,
+  non-empty title), search limits are clamped, API tokens require a
+  positive expiry, and non-object JSON API bodies are rejected with 400.
 - Serve behind TLS before any network exposure; protect the .db and backup
   files with OS permissions. No built-in rate limiting beyond login
   lockout, no SSO, no email password reset.
